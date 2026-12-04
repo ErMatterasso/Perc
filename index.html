@@ -79,11 +79,8 @@ footer{text-align:center;color:#8a95a8;font-size:11px;padding:10px}
 </div>
 <div class="card">
 <h2>Supabase · Archivio condiviso</h2>
-<p class="sub">Inserisci i dati API del tuo progetto Supabase. La configurazione resta salvata in questo browser.</p>
-<div class="field"><label for="supabaseUrl">Project URL</label><input id="supabaseUrl" type="url" placeholder="https://xxxxxxxx.supabase.co" autocomplete="url"></div>
-<div class="field" style="margin-top:10px"><label for="supabaseKey">Publishable key / anon key</label><input id="supabaseKey" type="password" placeholder="sb_publishable_… oppure eyJ…" autocomplete="off"></div>
-<div class="actions"><button class="btn secondary" id="saveSupabase">Salva configurazione</button><button class="btn ghost" id="clearSupabase">Rimuovi</button></div>
-<p id="supabaseStatus" class="note" role="status">Configura Supabase per caricare e pubblicare elenchi.</p>
+<p class="sub">Collegamento automatico all’archivio condiviso. Puoi pubblicare i tuoi elenchi e caricare quelli degli altri dispositivi.</p>
+<p id="supabaseStatus" class="note" role="status">Supabase è configurato nell’app.</p>
 </div>
 <div class="card">
 <h2>Elenchi pubblicati</h2><p class="sub">Gli elenchi pubblicati qui sono condivisi con tutti gli utenti della tua app.</p>
@@ -139,18 +136,12 @@ function download(filename,data){const blob=new Blob([JSON.stringify(data,null,2
 $("exportAll").onclick=()=>download("quota-elenchi.json",{version:1,lists:saved});
 $("importBtn").onclick=()=>$("importFile").click();
 $("importFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());const arr=Array.isArray(d)?d:d.lists;if(!Array.isArray(arr))throw Error();arr.forEach(x=>{if(x&&Array.isArray(x.rows))saved.unshift({...x,id:Date.now()+Math.random(),name:String(x.name||"Elenco importato")})});persist();renderSaved();alert("Importazione completata.")}catch{alert("File non valido. Seleziona un backup JSON esportato da Quota.")}e.target.value=""};
-const SUPABASE_CONFIG_KEY="quota-supabase-config";
-function getSupabaseConfig(){try{return JSON.parse(localStorage.getItem(SUPABASE_CONFIG_KEY)||"{}")}catch{return {}}}
+// Configurazione pubblica del progetto Supabase. La publishable key è destinata all’uso nel browser.
+const SUPABASE_URL="https://xaasfzzeednkiwidtrew.supabase.co";
+const SUPABASE_KEY="sb_publishable_kKykq2IX3g68XyTRC0OQgQ_FAuMHWWT";
+function getSupabaseConfig(){return {url:SUPABASE_URL,key:SUPABASE_KEY}}
 function setSupabaseStatus(message,isError=false){$("supabaseStatus").textContent=message;$("supabaseStatus").style.color=isError?"var(--red)":"var(--muted)"}
-function normalizeSupabaseUrl(value){return String(value||"").trim().replace(/\/+$/,"")}
-function saveSupabaseConfig(){
- const url=normalizeSupabaseUrl($("supabaseUrl").value),key=$("supabaseKey").value.trim();
- if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url)){setSupabaseStatus("Inserisci un Project URL Supabase valido.",true);return}
- if(!key){setSupabaseStatus("Inserisci la publishable key o anon key.",true);return}
- localStorage.setItem(SUPABASE_CONFIG_KEY,JSON.stringify({url,key}));
- setSupabaseStatus("Configurazione salvata. Ora puoi aggiornare o pubblicare gli elenchi.");
-}
-function supabaseHeaders(){const c=getSupabaseConfig();if(!c.url||!c.key)throw Error("Configura prima Project URL e publishable/anon key.");return {apikey:c.key,Authorization:"Bearer "+c.key,"Content-Type":"application/json"}}
+function supabaseHeaders(){const c=getSupabaseConfig();if(!c.url||!c.key)throw Error("Configurazione Supabase mancante.");return {apikey:c.key,Authorization:"Bearer "+c.key,"Content-Type":"application/json"}}
 async function publishList(id){
  const item=saved.find(x=>String(x.id)===String(id));if(!item)return;
  try{
@@ -173,13 +164,8 @@ async function loadSharedLists(){
   target.querySelectorAll("[data-shared]").forEach(b=>b.onclick=()=>{const x=arr[Number(b.dataset.shared)];rows=(Array.isArray(x.rows)?x.rows:[]).map(r=>({name:String(r.name||""),value:String(r.value??"")}));renderRows();switchTab("calcolo")});
  }catch(error){target.innerHTML='<p class="note">Impossibile caricare gli elenchi: '+escapeHtml(error.message)+'</p>'}
 }
-$("saveSupabase").onclick=saveSupabaseConfig;
-$("clearSupabase").onclick=()=>{localStorage.removeItem(SUPABASE_CONFIG_KEY);$("supabaseUrl").value="";$("supabaseKey").value="";setSupabaseStatus("Configurazione rimossa.")};
 $("loadShared").onclick=loadSharedLists;
-const existingSupabaseConfig=getSupabaseConfig();
-$("supabaseUrl").value=existingSupabaseConfig.url||"";
-$("supabaseKey").value=existingSupabaseConfig.key||"";
-if(existingSupabaseConfig.url&&existingSupabaseConfig.key)setSupabaseStatus("Supabase configurato. Puoi aggiornare gli elenchi.");
+setSupabaseStatus("Supabase configurato. Puoi aggiornare o pubblicare gli elenchi.");
 renderRows();renderSaved();
 if("serviceWorker" in navigator && location.protocol.startsWith("http"))window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
 </script>
