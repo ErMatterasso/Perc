@@ -78,11 +78,19 @@ footer{text-align:center;color:#8a95a8;font-size:11px;padding:10px}
 <div class="actions"><button class="btn secondary" id="exportAll">Esporta tutti (JSON)</button><button class="btn ghost" id="importBtn">Importa JSON</button><input id="importFile" type="file" accept="application/json,.json" hidden></div>
 </div>
 <div class="card">
-<h2>Elenchi condivisi GitHub</h2><p class="sub">Carica gli elenchi pubblicati nel file <code>shared-lists.json</code> del progetto.</p>
-<button class="btn secondary full" id="loadShared">Carica elenchi condivisi</button>
-<div id="sharedList"><p class="note">Gli elenchi condivisi saranno visibili qui dopo la pubblicazione su GitHub Pages.</p></div>
+<h2>Supabase · Archivio condiviso</h2>
+<p class="sub">Inserisci i dati API del tuo progetto Supabase. La configurazione resta salvata in questo browser.</p>
+<div class="field"><label for="supabaseUrl">Project URL</label><input id="supabaseUrl" type="url" placeholder="https://xxxxxxxx.supabase.co" autocomplete="url"></div>
+<div class="field" style="margin-top:10px"><label for="supabaseKey">Publishable key / anon key</label><input id="supabaseKey" type="password" placeholder="sb_publishable_… oppure eyJ…" autocomplete="off"></div>
+<div class="actions"><button class="btn secondary" id="saveSupabase">Salva configurazione</button><button class="btn ghost" id="clearSupabase">Rimuovi</button></div>
+<p id="supabaseStatus" class="note" role="status">Configura Supabase per caricare e pubblicare elenchi.</p>
 </div>
-<div class="card"><h2>Backup e privacy</h2><p class="note">Gli elenchi personali restano nel browser del dispositivo. Per trasferirli su un altro telefono usa “Esporta tutti” e poi “Importa JSON”. Non vengono inviati automaticamente a un server.</p></div>
+<div class="card">
+<h2>Elenchi pubblicati</h2><p class="sub">Gli elenchi pubblicati qui sono condivisi con tutti gli utenti della tua app.</p>
+<button class="btn secondary full" id="loadShared">Aggiorna elenchi condivisi</button>
+<div id="sharedList"><p class="note">Premi “Aggiorna elenchi condivisi” per leggere l'archivio Supabase.</p></div>
+</div>
+<div class="card"><h2>Backup e privacy</h2><p class="note">Gli elenchi personali restano nel browser. Solo quando premi “Pubblica” vengono inviati a Supabase e diventano visibili agli altri utenti. La chiave publishable/anon è destinata all'uso nel browser: non inserire mai una secret key o service_role key.</p></div>
 </section>
 <footer>Quota · Funziona anche offline dopo la prima apertura supportata.</footer>
 </main>
@@ -116,7 +124,7 @@ $("clearValues").onclick=()=>{if(confirm("Vuoi azzerare tutte le voci?")){rows=[
 $("saveCurrent").onclick=()=>{const name=prompt("Nome da assegnare all'elenco:","Nuovo elenco");if(!name)return;const data={id:Date.now(),name:name.trim(),rows:rows.map(r=>({...r})),updated:new Date().toISOString()};saved.unshift(data);persist();renderSaved();alert("Elenco salvato su questo dispositivo.")};
 function renderSaved(){
  if(!saved.length){$("savedList").innerHTML='<div class="empty">Non hai ancora salvato elenchi.</div>';return}
- $("savedList").innerHTML=saved.map(x=>`<div class="saved-item"><div><strong>${escapeHtml(x.name)}</strong><small>${x.rows.length} voci · ${new Date(x.updated||Date.now()).toLocaleDateString("it-IT")}</small></div><div class="actions" style="margin:0"><button class="btn small secondary" data-open="${x.id}">Apri</button><button class="btn small ghost" data-rename="${x.id}">Nome</button><button class="btn small danger" data-del="${x.id}">×</button></div></div>`).join("");
+ $("savedList").innerHTML=saved.map(x=>`<div class="saved-item"><div><strong>${escapeHtml(x.name)}</strong><small>${x.rows.length} voci · ${new Date(x.updated||Date.now()).toLocaleDateString("it-IT")}</small></div><div class="actions" style="margin:0"><button class="btn small secondary" data-open="${x.id}">Apri</button><button class="btn small secondary" data-publish="${x.id}">Pubblica</button><button class="btn small ghost" data-rename="${x.id}">Nome</button><button class="btn small danger" data-del="${x.id}">×</button></div></div>`).join("");
  $("savedList").querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{const x=saved.find(a=>a.id==b.dataset.open);if(x){rows=x.rows.map(r=>({...r}));renderRows();switchTab("calcolo")}});
  $("savedList").querySelectorAll("[data-rename]").forEach(b=>b.onclick=()=>{const x=saved.find(a=>a.id==b.dataset.rename);const n=prompt("Nuovo nome:",x.name);if(n&&n.trim()){x.name=n.trim();persist();renderSaved()}});
  $("savedList").querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{if(confirm("Eliminare questo elenco?")){saved=saved.filter(a=>a.id!=b.dataset.del);persist();renderSaved()}});
@@ -131,7 +139,47 @@ function download(filename,data){const blob=new Blob([JSON.stringify(data,null,2
 $("exportAll").onclick=()=>download("quota-elenchi.json",{version:1,lists:saved});
 $("importBtn").onclick=()=>$("importFile").click();
 $("importFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());const arr=Array.isArray(d)?d:d.lists;if(!Array.isArray(arr))throw Error();arr.forEach(x=>{if(x&&Array.isArray(x.rows))saved.unshift({...x,id:Date.now()+Math.random(),name:String(x.name||"Elenco importato")})});persist();renderSaved();alert("Importazione completata.")}catch{alert("File non valido. Seleziona un backup JSON esportato da Quota.")}e.target.value=""};
-$("loadShared").onclick=async()=>{const target=$("sharedList");target.innerHTML='<p class="note">Caricamento…</p>';try{const res=await fetch("./shared-lists.json",{cache:"no-store"});if(!res.ok)throw Error();const data=await res.json();const arr=Array.isArray(data)?data:(data.lists||[]);if(!arr.length){target.innerHTML='<p class="note">Non ci sono ancora elenchi condivisi.</p>';return}target.innerHTML=arr.map((x,i)=>`<div class="saved-item"><div><strong>${escapeHtml(x.name||"Elenco condiviso")}</strong><small>${(x.rows||[]).length} voci</small></div><button class="btn small secondary" data-shared="${i}">Carica</button></div>`).join("");target.querySelectorAll("[data-shared]").forEach(b=>b.onclick=()=>{const x=arr[Number(b.dataset.shared)];rows=(x.rows||[]).map(r=>({name:String(r.name||""),value:String(r.value??"")}));renderRows();switchTab("calcolo")})}catch{target.innerHTML='<p class="note">Impossibile leggere shared-lists.json. Verifica che il progetto sia pubblicato su GitHub Pages e che il file esista nella stessa cartella di index.html.</p>'}};
+const SUPABASE_CONFIG_KEY="quota-supabase-config";
+function getSupabaseConfig(){try{return JSON.parse(localStorage.getItem(SUPABASE_CONFIG_KEY)||"{}")}catch{return {}}}
+function setSupabaseStatus(message,isError=false){$("supabaseStatus").textContent=message;$("supabaseStatus").style.color=isError?"var(--red)":"var(--muted)"}
+function normalizeSupabaseUrl(value){return String(value||"").trim().replace(/\/+$/,"")}
+function saveSupabaseConfig(){
+ const url=normalizeSupabaseUrl($("supabaseUrl").value),key=$("supabaseKey").value.trim();
+ if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url)){setSupabaseStatus("Inserisci un Project URL Supabase valido.",true);return}
+ if(!key){setSupabaseStatus("Inserisci la publishable key o anon key.",true);return}
+ localStorage.setItem(SUPABASE_CONFIG_KEY,JSON.stringify({url,key}));
+ setSupabaseStatus("Configurazione salvata. Ora puoi aggiornare o pubblicare gli elenchi.");
+}
+function supabaseHeaders(){const c=getSupabaseConfig();if(!c.url||!c.key)throw Error("Configura prima Project URL e publishable/anon key.");return {apikey:c.key,Authorization:"Bearer "+c.key,"Content-Type":"application/json"}}
+async function publishList(id){
+ const item=saved.find(x=>String(x.id)===String(id));if(!item)return;
+ try{
+  const headers=supabaseHeaders(),author=prompt("Nome autore (facoltativo):","Utente");
+  if(author===null)return;
+  const response=await fetch(getSupabaseConfig().url+"/rest/v1/shared_lists",{method:"POST",headers:{...headers,Prefer:"return=minimal"},body:JSON.stringify({name:String(item.name).trim().slice(0,100),rows:item.rows.map(r=>({name:String(r.name||""),value:String(r.value??"")})),author:String(author||"Utente").trim().slice(0,60)||"Utente"})});
+  if(!response.ok){const detail=await response.text();throw Error(detail||("Errore HTTP "+response.status))}
+  alert("Elenco pubblicato su Supabase.");loadSharedLists();
+ }catch(error){alert("Pubblicazione non riuscita: "+error.message)}
+}
+async function loadSharedLists(){
+ const target=$("sharedList");target.innerHTML='<p class="note">Caricamento…</p>';
+ try{
+  const c=getSupabaseConfig(),headers=supabaseHeaders();
+  const response=await fetch(c.url+"/rest/v1/shared_lists?select=id,name,rows,author,created_at&order=created_at.desc",{headers,cache:"no-store"});
+  if(!response.ok){const detail=await response.text();throw Error(detail||("Errore HTTP "+response.status))}
+  const arr=await response.json();
+  if(!arr.length){target.innerHTML='<p class="note">Non ci sono ancora elenchi pubblicati.</p>';return}
+  target.innerHTML=arr.map((x,i)=>`<div class="saved-item"><div><strong>${escapeHtml(x.name||"Elenco condiviso")}</strong><small>${Array.isArray(x.rows)?x.rows.length:0} voci · ${escapeHtml(x.author||"Utente")} · ${x.created_at?new Date(x.created_at).toLocaleDateString("it-IT"):""}</small></div><button class="btn small secondary" data-shared="${i}">Carica</button></div>`).join("");
+  target.querySelectorAll("[data-shared]").forEach(b=>b.onclick=()=>{const x=arr[Number(b.dataset.shared)];rows=(Array.isArray(x.rows)?x.rows:[]).map(r=>({name:String(r.name||""),value:String(r.value??"")}));renderRows();switchTab("calcolo")});
+ }catch(error){target.innerHTML='<p class="note">Impossibile caricare gli elenchi: '+escapeHtml(error.message)+'</p>'}
+}
+$("saveSupabase").onclick=saveSupabaseConfig;
+$("clearSupabase").onclick=()=>{localStorage.removeItem(SUPABASE_CONFIG_KEY);$("supabaseUrl").value="";$("supabaseKey").value="";setSupabaseStatus("Configurazione rimossa.")};
+$("loadShared").onclick=loadSharedLists;
+const existingSupabaseConfig=getSupabaseConfig();
+$("supabaseUrl").value=existingSupabaseConfig.url||"";
+$("supabaseKey").value=existingSupabaseConfig.key||"";
+if(existingSupabaseConfig.url&&existingSupabaseConfig.key)setSupabaseStatus("Supabase configurato. Puoi aggiornare gli elenchi.");
 renderRows();renderSaved();
 if("serviceWorker" in navigator && location.protocol.startsWith("http"))window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
 </script>
