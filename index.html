@@ -123,6 +123,7 @@ function renderSaved(){
  if(!saved.length){$("savedList").innerHTML='<div class="empty">Non hai ancora salvato elenchi.</div>';return}
  $("savedList").innerHTML=saved.map(x=>`<div class="saved-item"><div><strong>${escapeHtml(x.name)}</strong><small>${x.rows.length} voci · ${new Date(x.updated||Date.now()).toLocaleDateString("it-IT")}</small></div><div class="actions" style="margin:0"><button class="btn small secondary" data-open="${x.id}">Apri</button><button class="btn small secondary" data-publish="${x.id}">Pubblica</button><button class="btn small ghost" data-rename="${x.id}">Nome</button><button class="btn small danger" data-del="${x.id}">×</button></div></div>`).join("");
  $("savedList").querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{const x=saved.find(a=>a.id==b.dataset.open);if(x){rows=x.rows.map(r=>({...r}));renderRows();switchTab("calcolo")}});
+ $("savedList").querySelectorAll("[data-publish]").forEach(b=>b.onclick=()=>publishList(b.dataset.publish));
  $("savedList").querySelectorAll("[data-rename]").forEach(b=>b.onclick=()=>{const x=saved.find(a=>a.id==b.dataset.rename);const n=prompt("Nuovo nome:",x.name);if(n&&n.trim()){x.name=n.trim();persist();renderSaved()}});
  $("savedList").querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{if(confirm("Eliminare questo elenco?")){saved=saved.filter(a=>a.id!=b.dataset.del);persist();renderSaved()}});
 }
